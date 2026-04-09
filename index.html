@@ -1,0 +1,632 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>ShopDrop API — Integration Guide</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+      tailwind.config = {
+        theme: {
+          extend: {
+            fontFamily: {
+              sans: ["Inter", "system-ui", "sans-serif"],
+              mono: ["JetBrains Mono", "ui-monospace", "monospace"],
+            },
+          },
+        },
+      };
+    </script>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body class="bg-slate-950 text-slate-100 antialiased">
+    <div class="min-h-screen flex flex-col lg:flex-row">
+      <!-- Sidebar -->
+      <aside
+        class="lg:w-72 shrink-0 border-b lg:border-b-0 lg:border-r border-slate-800 bg-slate-900/80 backdrop-blur lg:min-h-screen lg:sticky lg:top-0 lg:self-start z-10"
+      >
+        <div class="p-6 border-b border-slate-800">
+          <p class="text-xs font-semibold uppercase tracking-wider text-pink-400">ShopDrop</p>
+          <h1 class="text-lg font-bold text-white mt-1">REST API</h1>
+          <p class="text-xs text-slate-400 mt-2">For frontend &amp; mobile clients</p>
+        </div>
+        <nav class="p-4 space-y-1 text-sm max-h-[50vh] lg:max-h-none overflow-y-auto">
+          <a href="#overview" class="block px-3 py-2 rounded-lg text-slate-300 hover:bg-slate-800 hover:text-white transition">Overview</a>
+          <a href="#conventions" class="block px-3 py-2 rounded-lg text-slate-300 hover:bg-slate-800 hover:text-white transition">Conventions &amp; errors</a>
+          <a href="#auth" class="block px-3 py-2 rounded-lg text-slate-300 hover:bg-slate-800 hover:text-white transition">Authentication</a>
+          <a href="#health" class="block px-3 py-2 rounded-lg text-slate-300 hover:bg-slate-800 hover:text-white transition">Health</a>
+          <a href="#auth-endpoints" class="block px-3 py-2 rounded-lg text-slate-300 hover:bg-slate-800 hover:text-white transition">Auth endpoints</a>
+          <a href="#categories" class="block px-3 py-2 rounded-lg text-slate-300 hover:bg-slate-800 hover:text-white transition">Categories</a>
+          <a href="#products" class="block px-3 py-2 rounded-lg text-slate-300 hover:bg-slate-800 hover:text-white transition">Products</a>
+          <a href="#orders" class="block px-3 py-2 rounded-lg text-slate-300 hover:bg-slate-800 hover:text-white transition">Orders</a>
+          <a href="#types" class="block px-3 py-2 rounded-lg text-slate-300 hover:bg-slate-800 hover:text-white transition">Data types</a>
+          <a href="#flutter" class="block px-3 py-2 rounded-lg text-slate-300 hover:bg-slate-800 hover:text-white transition">Flutter notes</a>
+          <a href="#curl" class="block px-3 py-2 rounded-lg text-slate-300 hover:bg-slate-800 hover:text-white transition">cURL examples</a>
+        </nav>
+      </aside>
+
+      <!-- Main -->
+      <main class="flex-1 min-w-0">
+        <header class="border-b border-slate-800 bg-gradient-to-r from-slate-900 to-slate-950 px-6 py-10">
+          <div class="max-w-4xl mx-auto">
+            <p class="text-pink-400 text-sm font-medium">Integration guide</p>
+            <h2 class="text-3xl sm:text-4xl font-bold text-white mt-2">ShopDrop API reference</h2>
+            <p class="text-slate-400 mt-4 max-w-2xl leading-relaxed">
+              All routes are served under the <code class="text-pink-300 font-mono text-sm bg-slate-800/80 px-1.5 py-0.5 rounded">/api</code> prefix unless you mount the app elsewhere.
+              Replace <span class="text-amber-300 font-mono text-sm">BASE_URL</span> with your server origin (e.g. <code class="font-mono text-slate-300">https://ecommercebackend.oxmite.com/</code>).
+            </p>
+            <div class="mt-6 flex flex-wrap gap-3">
+              <span class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-slate-800 text-slate-300 text-xs font-medium border border-slate-700">
+                JSON · UTF-8
+              </span>
+              <span class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-slate-800 text-slate-300 text-xs font-medium border border-slate-700">
+                CORS enabled
+              </span>
+              <span class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-slate-800 text-slate-300 text-xs font-medium border border-slate-700">
+                Body limit 1&nbsp;MB
+              </span>
+            </div>
+          </div>
+        </header>
+
+        <div class="max-w-4xl mx-auto px-6 py-12 space-y-16">
+          <!-- Overview -->
+          <section id="overview" class="scroll-mt-24">
+            <h3 class="text-2xl font-bold text-white border-b border-slate-800 pb-3">Overview</h3>
+            <div class="mt-6 prose prose-invert prose-slate max-w-none">
+              <p class="text-slate-300 leading-relaxed">
+                The API is an Express (Node.js) backend using MongoDB. Successful responses typically wrap payloads in
+                <code class="text-pink-300 font-mono text-sm">{"ok": true, "data": ...}</code>.
+                Errors return <code class="text-pink-300 font-mono text-sm">{"ok": false, "error": "message"}</code> with an appropriate HTTP status code.
+              </p>
+              <div class="mt-4 rounded-xl border border-slate-800 bg-slate-900/50 p-4">
+                <p class="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-2">Default base URL (local)</p>
+                <code class="block font-mono text-sm text-emerald-400 break-all">https://ecommercebackend.oxmite.com//api</code>
+              </div>
+            </div>
+          </section>
+
+          <!-- Conventions -->
+          <section id="conventions" class="scroll-mt-24">
+            <h3 class="text-2xl font-bold text-white border-b border-slate-800 pb-3">Conventions &amp; errors</h3>
+            <div class="mt-6 space-y-4 text-slate-300">
+              <div class="rounded-xl border border-slate-800 overflow-hidden">
+                <table class="w-full text-sm">
+                  <thead class="bg-slate-900 text-left text-slate-400">
+                    <tr>
+                      <th class="px-4 py-3 font-medium">Topic</th>
+                      <th class="px-4 py-3 font-medium">Details</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-slate-800">
+                    <tr>
+                      <td class="px-4 py-3 font-mono text-pink-300">Content-Type</td>
+                      <td class="px-4 py-3">Use <code class="font-mono text-emerald-400">application/json</code> for request bodies.</td>
+                    </tr>
+                    <tr>
+                      <td class="px-4 py-3 font-mono text-pink-300">HTTP methods</td>
+                      <td class="px-4 py-3">As documented per route (GET, POST, PATCH).</td>
+                    </tr>
+                    <tr>
+                      <td class="px-4 py-3 font-mono text-pink-300">Success shape</td>
+                      <td class="px-4 py-3"><code class="font-mono text-xs text-slate-200 bg-slate-800 px-2 py-1 rounded">{"ok": true, "data": ...}</code></td>
+                    </tr>
+                    <tr>
+                      <td class="px-4 py-3 font-mono text-pink-300">Error shape</td>
+                      <td class="px-4 py-3"><code class="font-mono text-xs text-slate-200 bg-slate-800 px-2 py-1 rounded">{"ok": false, "error": "string"}</code></td>
+                    </tr>
+                    <tr>
+                      <td class="px-4 py-3 font-mono text-pink-300">404</td>
+                      <td class="px-4 py-3">Unknown path → <code class="font-mono">Not found</code></td>
+                    </tr>
+                    <tr>
+                      <td class="px-4 py-3 font-mono text-pink-300">500</td>
+                      <td class="px-4 py-3">Unhandled server error; message in <code class="font-mono">error</code> (non-production may log stack server-side).</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </section>
+
+          <!-- Auth concept -->
+          <section id="auth" class="scroll-mt-24">
+            <h3 class="text-2xl font-bold text-white border-b border-slate-800 pb-3">Authentication (JWT)</h3>
+            <div class="mt-6 space-y-4 text-slate-300 leading-relaxed">
+              <p>
+                After <strong class="text-white">register</strong>, <strong class="text-white">login</strong>, or <strong class="text-white">Google sign-in</strong>, the API returns a
+                <span class="font-mono text-amber-300">token</span> string (JWT). Send it on protected routes:
+              </p>
+              <pre class="rounded-xl bg-slate-900 border border-slate-800 p-4 text-sm font-mono text-emerald-300 overflow-x-auto">Authorization: Bearer &lt;token&gt;</pre>
+              <p class="text-sm text-slate-400">
+                Token payload includes user id (<code class="text-pink-300">sub</code>) and email; expiry is set server-side (default 7 days).
+                Store the token securely (e.g. secure storage / encrypted prefs on mobile).
+              </p>
+            </div>
+          </section>
+
+          <!-- Endpoint cards helper -->
+          <!-- Health -->
+          <section id="health" class="scroll-mt-24">
+            <h3 class="text-2xl font-bold text-white border-b border-slate-800 pb-3">Health</h3>
+            <article class="mt-6 rounded-2xl border border-slate-800 bg-slate-900/40 overflow-hidden">
+              <div class="px-5 py-4 border-b border-slate-800 flex flex-wrap items-center gap-3">
+                <span class="px-2.5 py-1 rounded-md bg-emerald-500/20 text-emerald-400 text-xs font-bold font-mono">GET</span>
+                <code class="font-mono text-sm text-white">/api/health</code>
+                <span class="text-xs text-slate-500 ml-auto">No auth</span>
+              </div>
+              <div class="px-5 py-4 space-y-4 text-sm text-slate-300">
+                <p>Liveness / version probe for monitors and app startup checks.</p>
+                <div>
+                  <p class="text-xs font-semibold text-slate-500 uppercase mb-2">200 response</p>
+                  <pre class="rounded-lg bg-slate-950 border border-slate-800 p-4 font-mono text-xs text-pink-200 overflow-x-auto">{
+  "ok": true,
+  "service": "shopdrop-api",
+  "version": "1.0.0"
+}</pre>
+                </div>
+              </div>
+            </article>
+          </section>
+
+          <!-- Auth endpoints -->
+          <section id="auth-endpoints" class="scroll-mt-24">
+            <h3 class="text-2xl font-bold text-white border-b border-slate-800 pb-3">Auth endpoints</h3>
+            <p class="mt-4 text-slate-400 text-sm">Base path: <code class="font-mono text-pink-300">/api/auth</code></p>
+
+            <!-- Register -->
+            <article class="mt-6 rounded-2xl border border-slate-800 bg-slate-900/40 overflow-hidden">
+              <div class="px-5 py-4 border-b border-slate-800 flex flex-wrap items-center gap-3">
+                <span class="px-2.5 py-1 rounded-md bg-amber-500/20 text-amber-400 text-xs font-bold font-mono">POST</span>
+                <code class="font-mono text-sm text-white">/api/auth/register</code>
+                <span class="text-xs text-slate-500 ml-auto">No auth</span>
+              </div>
+              <div class="px-5 py-4 space-y-4 text-sm">
+                <p class="text-slate-300">Create a new account with email and password.</p>
+                <div>
+                  <p class="text-xs font-semibold text-slate-500 uppercase mb-2">Request body (JSON)</p>
+                  <ul class="list-disc list-inside text-slate-400 space-y-1">
+                    <li><code class="text-pink-300">email</code> (string, required) — valid email format</li>
+                    <li><code class="text-pink-300">password</code> (string, required) — minimum 8 characters</li>
+                    <li><code class="text-pink-300">name</code> (string, optional) — display name; defaults to part of email</li>
+                  </ul>
+                </div>
+                <div>
+                  <p class="text-xs font-semibold text-slate-500 uppercase mb-2">201 success</p>
+                  <pre class="rounded-lg bg-slate-950 border border-slate-800 p-4 font-mono text-xs text-pink-200 overflow-x-auto">{
+  "ok": true,
+  "data": {
+    "token": "eyJhbGciOiJIUzI1NiIs...",
+    "user": {
+      "id": "usr-...",
+      "email": "user@example.com",
+      "name": "Jane",
+      "pictureUrl": null,
+      "createdAt": "2026-04-09T12:00:00.000Z"
+    }
+  }
+}</pre>
+                </div>
+                <div class="grid sm:grid-cols-2 gap-3 text-xs">
+                  <div class="rounded-lg bg-red-950/30 border border-red-900/50 p-3">
+                    <p class="font-semibold text-red-400 mb-1">400</p>
+                    <p class="text-slate-400">Invalid email or password too short</p>
+                  </div>
+                  <div class="rounded-lg bg-red-950/30 border border-red-900/50 p-3">
+                    <p class="font-semibold text-red-400 mb-1">409</p>
+                    <p class="text-slate-400">Email already registered</p>
+                  </div>
+                </div>
+              </div>
+            </article>
+
+            <!-- Login -->
+            <article class="mt-6 rounded-2xl border border-slate-800 bg-slate-900/40 overflow-hidden">
+              <div class="px-5 py-4 border-b border-slate-800 flex flex-wrap items-center gap-3">
+                <span class="px-2.5 py-1 rounded-md bg-amber-500/20 text-amber-400 text-xs font-bold font-mono">POST</span>
+                <code class="font-mono text-sm text-white">/api/auth/login</code>
+                <span class="text-xs text-slate-500 ml-auto">No auth</span>
+              </div>
+              <div class="px-5 py-4 space-y-4 text-sm">
+                <p class="text-slate-300">Sign in with email and password (accounts created via Google without a password cannot use this).</p>
+                <div>
+                  <p class="text-xs font-semibold text-slate-500 uppercase mb-2">Request body</p>
+                  <ul class="list-disc list-inside text-slate-400 space-y-1">
+                    <li><code class="text-pink-300">email</code> (string, required)</li>
+                    <li><code class="text-pink-300">password</code> (string, required)</li>
+                  </ul>
+                </div>
+                <div>
+                  <p class="text-xs font-semibold text-slate-500 uppercase mb-2">200 success</p>
+                  <p class="text-slate-500 text-xs mb-2">Same <code class="text-pink-300">data</code> shape as register (<code class="text-pink-300">token</code> + <code class="text-pink-300">user</code>).</p>
+                </div>
+                <div class="rounded-lg bg-red-950/30 border border-red-900/50 p-3 text-xs">
+                  <p class="font-semibold text-red-400 mb-1">401</p>
+                  <p class="text-slate-400">Invalid email or password</p>
+                </div>
+              </div>
+            </article>
+
+            <!-- Google -->
+            <article class="mt-6 rounded-2xl border border-slate-800 bg-slate-900/40 overflow-hidden">
+              <div class="px-5 py-4 border-b border-slate-800 flex flex-wrap items-center gap-3">
+                <span class="px-2.5 py-1 rounded-md bg-amber-500/20 text-amber-400 text-xs font-bold font-mono">POST</span>
+                <code class="font-mono text-sm text-white">/api/auth/google</code>
+                <span class="text-xs text-slate-500 ml-auto">No auth</span>
+              </div>
+              <div class="px-5 py-4 space-y-4 text-sm">
+                <p class="text-slate-300">
+                  Exchange a Google ID token (from Google Sign-In on Web, Android, or iOS) for an API JWT.
+                  The server must have <code class="text-pink-300">GOOGLE_CLIENT_ID</code> configured to match your client’s OAuth client ID (audience).
+                </p>
+                <div>
+                  <p class="text-xs font-semibold text-slate-500 uppercase mb-2">Request body</p>
+                  <ul class="list-disc list-inside text-slate-400">
+                    <li><code class="text-pink-300">idToken</code> (string, required) — Google ID token (JWT string)</li>
+                  </ul>
+                </div>
+                <div>
+                  <p class="text-xs font-semibold text-slate-500 uppercase mb-2">200 success</p>
+                  <p class="text-slate-500 text-xs">Same <code class="text-pink-300">data</code> as register/login.</p>
+                </div>
+                <div class="grid sm:grid-cols-2 gap-3 text-xs">
+                  <div class="rounded-lg bg-red-950/30 border border-red-900/50 p-3">
+                    <p class="font-semibold text-red-400 mb-1">503</p>
+                    <p class="text-slate-400">Google sign-in not configured on server</p>
+                  </div>
+                  <div class="rounded-lg bg-red-950/30 border border-red-900/50 p-3">
+                    <p class="font-semibold text-red-400 mb-1">401</p>
+                    <p class="text-slate-400">Invalid or expired ID token</p>
+                  </div>
+                </div>
+              </div>
+            </article>
+
+            <!-- Me -->
+            <article class="mt-6 rounded-2xl border border-slate-800 bg-slate-900/40 overflow-hidden">
+              <div class="px-5 py-4 border-b border-slate-800 flex flex-wrap items-center gap-3">
+                <span class="px-2.5 py-1 rounded-md bg-emerald-500/20 text-emerald-400 text-xs font-bold font-mono">GET</span>
+                <code class="font-mono text-sm text-white">/api/auth/me</code>
+                <span class="text-xs text-amber-400/90 ml-auto font-medium">Bearer required</span>
+              </div>
+              <div class="px-5 py-4 space-y-4 text-sm text-slate-300">
+                <p>Returns the current user profile from the token.</p>
+                <div>
+                  <p class="text-xs font-semibold text-slate-500 uppercase mb-2">200</p>
+                  <pre class="rounded-lg bg-slate-950 border border-slate-800 p-4 font-mono text-xs text-pink-200 overflow-x-auto">{
+  "ok": true,
+  "data": {
+    "id": "usr-...",
+    "email": "user@example.com",
+    "name": "Jane",
+    "pictureUrl": "https://...",
+    "createdAt": "2026-04-09T12:00:00.000Z"
+  }
+}</pre>
+                </div>
+                <div class="rounded-lg bg-red-950/30 border border-red-900/50 p-3 text-xs">
+                  <p class="font-semibold text-red-400 mb-1">401</p>
+                  <p class="text-slate-400">Missing or invalid Bearer token</p>
+                </div>
+              </div>
+            </article>
+          </section>
+
+          <!-- Categories -->
+          <section id="categories" class="scroll-mt-24">
+            <h3 class="text-2xl font-bold text-white border-b border-slate-800 pb-3">Categories</h3>
+            <p class="mt-4 text-slate-400 text-sm">Base path: <code class="font-mono text-pink-300">/api/categories</code></p>
+
+            <article class="mt-6 rounded-2xl border border-slate-800 bg-slate-900/40 overflow-hidden">
+              <div class="px-5 py-4 border-b border-slate-800 flex flex-wrap items-center gap-3">
+                <span class="px-2.5 py-1 rounded-md bg-emerald-500/20 text-emerald-400 text-xs font-bold font-mono">GET</span>
+                <code class="font-mono text-sm text-white">/api/categories</code>
+                <span class="text-xs text-slate-500 ml-auto">No auth</span>
+              </div>
+              <div class="px-5 py-4 text-sm text-slate-300">
+                <p class="mb-3">List all categories, sorted by name.</p>
+                <pre class="rounded-lg bg-slate-950 border border-slate-800 p-4 font-mono text-xs text-pink-200 overflow-x-auto">{
+  "ok": true,
+  "data": [
+    {
+      "id": "m_tops",
+      "name": "Men · Tops",
+      "iconKey": "checkroom"
+    }
+  ]
+}</pre>
+              </div>
+            </article>
+
+            <article class="mt-6 rounded-2xl border border-slate-800 bg-slate-900/40 overflow-hidden">
+              <div class="px-5 py-4 border-b border-slate-800 flex flex-wrap items-center gap-3">
+                <span class="px-2.5 py-1 rounded-md bg-emerald-500/20 text-emerald-400 text-xs font-bold font-mono">GET</span>
+                <code class="font-mono text-sm text-white">/api/categories/:id</code>
+                <span class="text-xs text-slate-500 ml-auto">No auth</span>
+              </div>
+              <div class="px-5 py-4 text-sm text-slate-300">
+                <p class="mb-3"><code class="text-pink-300">:id</code> — category id (e.g. <code class="font-mono text-emerald-400">m_tops</code>).</p>
+                <p class="text-xs text-slate-500 mb-2">404 if not found</p>
+              </div>
+            </article>
+          </section>
+
+          <!-- Products -->
+          <section id="products" class="scroll-mt-24">
+            <h3 class="text-2xl font-bold text-white border-b border-slate-800 pb-3">Products</h3>
+            <p class="mt-4 text-slate-400 text-sm">Base path: <code class="font-mono text-pink-300">/api/products</code></p>
+
+            <article class="mt-6 rounded-2xl border border-slate-800 bg-slate-900/40 overflow-hidden">
+              <div class="px-5 py-4 border-b border-slate-800 flex flex-wrap items-center gap-3">
+                <span class="px-2.5 py-1 rounded-md bg-emerald-500/20 text-emerald-400 text-xs font-bold font-mono">GET</span>
+                <code class="font-mono text-sm text-white">/api/products</code>
+                <span class="text-xs text-slate-500 ml-auto">No auth</span>
+              </div>
+              <div class="px-5 py-4 space-y-4 text-sm">
+                <p class="text-slate-300">List products. Results are sorted by <code class="text-pink-300">popularityScore</code> descending.</p>
+                <div>
+                  <p class="text-xs font-semibold text-slate-500 uppercase mb-2">Query parameters (all optional)</p>
+                  <ul class="space-y-2 text-slate-400">
+                    <li><code class="text-pink-300">gender</code> — <code class="font-mono text-emerald-400">men</code> or <code class="font-mono text-emerald-400">women</code></li>
+                    <li><code class="text-pink-300">categoryId</code> — category id string</li>
+                    <li><code class="text-pink-300">onSaleOnly</code> — <code class="font-mono">true</code> or <code class="font-mono">1</code> to filter discounted items</li>
+                    <li><code class="text-pink-300">minDiscountPercent</code> — number; minimum discount % (applied after other filters)</li>
+                    <li><code class="text-pink-300">q</code> or <code class="text-pink-300">search</code> — case-insensitive search on product name and brand</li>
+                  </ul>
+                </div>
+                <p class="text-xs text-slate-500">Example: <code class="font-mono text-emerald-400 break-all">/api/products?gender=men&amp;onSaleOnly=true</code></p>
+              </div>
+            </article>
+
+            <article class="mt-6 rounded-2xl border border-slate-800 bg-slate-900/40 overflow-hidden">
+              <div class="px-5 py-4 border-b border-slate-800 flex flex-wrap items-center gap-3">
+                <span class="px-2.5 py-1 rounded-md bg-emerald-500/20 text-emerald-400 text-xs font-bold font-mono">GET</span>
+                <code class="font-mono text-sm text-white">/api/products/:id</code>
+                <span class="text-xs text-slate-500 ml-auto">No auth</span>
+              </div>
+              <div class="px-5 py-4 text-sm text-slate-300">
+                <p class="mb-3">Single product by id (e.g. <code class="text-pink-300">p1</code>).</p>
+                <p class="text-xs text-slate-500 mb-2">404 if not found</p>
+              </div>
+            </article>
+          </section>
+
+          <!-- Orders -->
+          <section id="orders" class="scroll-mt-24">
+            <h3 class="text-2xl font-bold text-white border-b border-slate-800 pb-3">Orders</h3>
+            <p class="mt-4 text-slate-400 text-sm">Base path: <code class="font-mono text-pink-300">/api/orders</code></p>
+
+            <div class="mt-4 rounded-xl border border-amber-500/30 bg-amber-950/20 px-4 py-3 text-sm text-amber-100/90">
+              <strong class="text-amber-200">Route order:</strong> Call <code class="font-mono text-amber-300">/my</code> routes exactly as documented — do not use a path segment that conflicts with an order id named <code class="font-mono">my</code> for the generic <code class="font-mono">/:id</code> route (the server registers <code class="font-mono">/my</code> first).
+            </div>
+
+            <!-- My orders list -->
+            <article class="mt-6 rounded-2xl border border-slate-800 bg-slate-900/40 overflow-hidden">
+              <div class="px-5 py-4 border-b border-slate-800 flex flex-wrap items-center gap-3">
+                <span class="px-2.5 py-1 rounded-md bg-emerald-500/20 text-emerald-400 text-xs font-bold font-mono">GET</span>
+                <code class="font-mono text-sm text-white">/api/orders/my</code>
+                <span class="text-xs text-amber-400/90 ml-auto font-medium">Bearer required</span>
+              </div>
+              <div class="px-5 py-4 text-sm text-slate-300">
+                <p>List orders for the authenticated user only (newest first). Each item is an order header (no line items in list).</p>
+              </div>
+            </article>
+
+            <!-- My order detail -->
+            <article class="mt-6 rounded-2xl border border-slate-800 bg-slate-900/40 overflow-hidden">
+              <div class="px-5 py-4 border-b border-slate-800 flex flex-wrap items-center gap-3">
+                <span class="px-2.5 py-1 rounded-md bg-emerald-500/20 text-emerald-400 text-xs font-bold font-mono">GET</span>
+                <code class="font-mono text-sm text-white">/api/orders/my/:id</code>
+                <span class="text-xs text-amber-400/90 ml-auto font-medium">Bearer required</span>
+              </div>
+              <div class="px-5 py-4 text-sm text-slate-300">
+                <p>Order detail including <code class="text-pink-300">items</code> for the given order id, only if that order belongs to the current user.</p>
+                <p class="text-xs text-slate-500 mt-2">404 if not found or not owned by user</p>
+              </div>
+            </article>
+
+            <!-- List all -->
+            <article class="mt-6 rounded-2xl border border-slate-800 bg-slate-900/40 overflow-hidden">
+              <div class="px-5 py-4 border-b border-slate-800 flex flex-wrap items-center gap-3">
+                <span class="px-2.5 py-1 rounded-md bg-emerald-500/20 text-emerald-400 text-xs font-bold font-mono">GET</span>
+                <code class="font-mono text-sm text-white">/api/orders</code>
+                <span class="text-xs text-slate-500 ml-auto">No auth (demo / admin-style)</span>
+              </div>
+              <div class="px-5 py-4 space-y-3 text-sm text-slate-300">
+                <p>List all orders (newest first).</p>
+                <p class="text-xs font-semibold text-slate-500 uppercase">Query</p>
+                <ul class="list-disc list-inside text-slate-400">
+                  <li><code class="text-pink-300">status</code> (optional) — filter: <code class="font-mono text-emerald-400">pending</code> | <code class="font-mono text-emerald-400">processing</code> | <code class="font-mono text-emerald-400">shipped</code> | <code class="font-mono text-emerald-400">delivered</code></li>
+                </ul>
+              </div>
+            </article>
+
+            <!-- Create order -->
+            <article class="mt-6 rounded-2xl border border-slate-800 bg-slate-900/40 overflow-hidden">
+              <div class="px-5 py-4 border-b border-slate-800 flex flex-wrap items-center gap-3">
+                <span class="px-2.5 py-1 rounded-md bg-amber-500/20 text-amber-400 text-xs font-bold font-mono">POST</span>
+                <code class="font-mono text-sm text-white">/api/orders</code>
+                <span class="text-xs text-slate-400 ml-auto">Optional Bearer</span>
+              </div>
+              <div class="px-5 py-4 space-y-4 text-sm">
+                <p class="text-slate-300">
+                  Place an order. The server recomputes <code class="text-pink-300">subtotal</code> from product prices and validates colors/sizes against each product.
+                  If you send <code class="text-pink-300">Authorization: Bearer &lt;token&gt;</code>, the order is linked to that user (<code class="text-pink-300">userId</code> on the order).
+                </p>
+                <div>
+                  <p class="text-xs font-semibold text-slate-500 uppercase mb-2">Request body (JSON)</p>
+                  <ul class="space-y-2 text-slate-400">
+                    <li><code class="text-pink-300">items</code> (array, required) — one or more lines:
+                      <ul class="mt-1 ml-4 list-disc text-slate-500">
+                        <li><code class="text-pink-300">productId</code> (string)</li>
+                        <li><code class="text-pink-300">selectedColor</code> (string) — must be in product’s <code class="font-mono">colors</code></li>
+                        <li><code class="text-pink-300">selectedSize</code> (string) — must be in product’s <code class="font-mono">sizes</code></li>
+                        <li><code class="text-pink-300">quantity</code> (number, ≥ 1)</li>
+                      </ul>
+                    </li>
+                    <li><code class="text-pink-300">discount</code> (number, optional) — default <code class="font-mono">0</code></li>
+                    <li><code class="text-pink-300">deliveryFee</code> (number, optional) — default <code class="font-mono">2.99</code></li>
+                    <li><code class="text-pink-300">addressLabel</code> (string, optional) — default <code class="font-mono">""</code></li>
+                    <li><code class="text-pink-300">paymentMethod</code> (string, optional) — default <code class="font-mono">"Cash on delivery"</code></li>
+                    <li><code class="text-pink-300">customerName</code>, <code class="text-pink-300">customerEmail</code>, <code class="text-pink-300">customerPhone</code> (optional strings)</li>
+                    <li><code class="text-pink-300">promoCode</code> (string, optional)</li>
+                  </ul>
+                </div>
+                <div>
+                  <p class="text-xs font-semibold text-slate-500 uppercase mb-2">201 created</p>
+                  <pre class="rounded-lg bg-slate-950 border border-slate-800 p-4 font-mono text-xs text-pink-200 overflow-x-auto">{
+  "ok": true,
+  "data": {
+    "id": "ORD-mnq...-abc123",
+    "placedAt": "2026-04-09T12:00:00.000Z",
+    "status": "pending"
+  }
+}</pre>
+                </div>
+                <p class="text-xs text-slate-500">400 — validation errors (missing items, unknown product, bad color/size, invalid quantity).</p>
+              </div>
+            </article>
+
+            <!-- Get order by id -->
+            <article class="mt-6 rounded-2xl border border-slate-800 bg-slate-900/40 overflow-hidden">
+              <div class="px-5 py-4 border-b border-slate-800 flex flex-wrap items-center gap-3">
+                <span class="px-2.5 py-1 rounded-md bg-emerald-500/20 text-emerald-400 text-xs font-bold font-mono">GET</span>
+                <code class="font-mono text-sm text-white">/api/orders/:id</code>
+                <span class="text-xs text-slate-500 ml-auto">No auth</span>
+              </div>
+              <div class="px-5 py-4 text-sm text-slate-300">
+                <p>Full order including <code class="text-pink-300">items</code> array (line totals included in each line).</p>
+                <p class="text-xs text-slate-500 mt-2">404 if order id does not exist</p>
+              </div>
+            </article>
+
+            <!-- Patch status -->
+            <article class="mt-6 rounded-2xl border border-slate-800 bg-slate-900/40 overflow-hidden">
+              <div class="px-5 py-4 border-b border-slate-800 flex flex-wrap items-center gap-3">
+                <span class="px-2.5 py-1 rounded-md bg-violet-500/20 text-violet-400 text-xs font-bold font-mono">PATCH</span>
+                <code class="font-mono text-sm text-white">/api/orders/:id/status</code>
+                <span class="text-xs text-slate-500 ml-auto">No auth (demo)</span>
+              </div>
+              <div class="px-5 py-4 space-y-3 text-sm text-slate-300">
+                <p>Update order status (intended for admin / fulfilment flows).</p>
+                <p class="text-xs font-semibold text-slate-500 uppercase">Body</p>
+                <pre class="rounded-lg bg-slate-950 border border-slate-800 p-4 font-mono text-xs text-pink-200">{ "status": "shipped" }</pre>
+                <p class="text-xs text-slate-500"><code class="text-pink-300">status</code> must be one of: <code class="font-mono text-emerald-400">pending</code>, <code class="font-mono text-emerald-400">processing</code>, <code class="font-mono text-emerald-400">shipped</code>, <code class="font-mono text-emerald-400">delivered</code></p>
+                <p class="text-xs text-slate-500">200 <code class="font-mono">{"ok": true}</code> · 404 if order not found</p>
+              </div>
+            </article>
+          </section>
+
+          <!-- Data types -->
+          <section id="types" class="scroll-mt-24">
+            <h3 class="text-2xl font-bold text-white border-b border-slate-800 pb-3">Data types</h3>
+            <div class="mt-6 space-y-6 text-sm">
+              <div class="rounded-xl border border-slate-800 bg-slate-900/40 p-5">
+                <p class="text-xs font-semibold text-pink-400 uppercase mb-2">User (public)</p>
+                <pre class="font-mono text-xs text-slate-300 overflow-x-auto">{
+  "id": "string",
+  "email": "string",
+  "name": "string",
+  "pictureUrl": "string | null",
+  "createdAt": "ISO 8601 string"
+}</pre>
+              </div>
+              <div class="rounded-xl border border-slate-800 bg-slate-900/40 p-5">
+                <p class="text-xs font-semibold text-pink-400 uppercase mb-2">Product</p>
+                <pre class="font-mono text-xs text-slate-300 overflow-x-auto leading-relaxed">{
+  "id": "string",
+  "name": "string",
+  "description": "string",
+  "price": "number",
+  "originalPrice": "number | null",
+  "rating": "number",
+  "reviewCount": "number",
+  "imageUrls": ["string"],
+  "categoryId": "string",
+  "gender": "men" | "women",
+  "colors": ["string"],
+  "sizes": ["string"],
+  "brandName": "string",
+  "stock": "number",
+  "popularityScore": "number",
+  "saleEndsAt": "ISO string | null",
+  "isOnSale": "boolean"
+}</pre>
+              </div>
+              <div class="rounded-xl border border-slate-800 bg-slate-900/40 p-5">
+                <p class="text-xs font-semibold text-pink-400 uppercase mb-2">Order header (list / detail without items repeated)</p>
+                <pre class="font-mono text-xs text-slate-300 overflow-x-auto leading-relaxed">{
+  "id": "string",
+  "userId": "string | null",
+  "status": "pending" | "processing" | "shipped" | "delivered",
+  "subtotal": "number",
+  "discount": "number",
+  "deliveryFee": "number",
+  "total": "number",
+  "placedAt": "ISO 8601 string",
+  "addressLabel": "string",
+  "paymentMethod": "string",
+  "customerName": "string | null",
+  "customerEmail": "string | null",
+  "customerPhone": "string | null",
+  "promoCode": "string | null",
+  "trackingLat": "number",
+  "trackingLng": "number"
+}</pre>
+              </div>
+              <div class="rounded-xl border border-slate-800 bg-slate-900/40 p-5">
+                <p class="text-xs font-semibold text-pink-400 uppercase mb-2">Order line item</p>
+                <pre class="font-mono text-xs text-slate-300 overflow-x-auto">{
+  "productId": "string",
+  "selectedColor": "string",
+  "selectedSize": "string",
+  "quantity": "number",
+  "unitPrice": "number",
+  "lineTotal": "number"
+}</pre>
+              </div>
+            </div>
+          </section>
+
+          <!-- Flutter -->
+          <section id="flutter" class="scroll-mt-24">
+            <h3 class="text-2xl font-bold text-white border-b border-slate-800 pb-3">Flutter / Dart notes</h3>
+            <ul class="mt-6 space-y-3 text-sm text-slate-300 list-disc list-inside">
+              <li>Use <code class="font-mono text-pink-300">http</code> or <code class="font-mono text-pink-300">dio</code> with a base URL; parse JSON with <code class="font-mono text-pink-300">dart:convert</code> or generated models.</li>
+              <li>After login, persist <code class="font-mono text-amber-300">token</code> and attach <code class="font-mono text-emerald-300">Authorization: Bearer $token</code> to protected routes.</li>
+              <li>Google Sign-In: obtain the ID token from the platform plugin, then POST it to <code class="font-mono text-pink-300">/api/auth/google</code> as <code class="font-mono text-pink-300">idToken</code>.</li>
+              <li>Ensure Android/iOS use the same OAuth client configuration as the server’s <code class="font-mono text-pink-300">GOOGLE_CLIENT_ID</code> (or matching audience for token verification).</li>
+            </ul>
+          </section>
+
+          <!-- cURL -->
+          <section id="curl" class="scroll-mt-24">
+            <h3 class="text-2xl font-bold text-white border-b border-slate-800 pb-3">Example: cURL</h3>
+            <div class="mt-6 space-y-4">
+              <div class="rounded-xl border border-slate-800 bg-slate-950 p-4 overflow-x-auto">
+                <p class="text-xs text-slate-500 mb-2">Register</p>
+                <pre class="font-mono text-xs text-emerald-300 whitespace-pre-wrap">curl -X POST "$BASE_URL/api/auth/register" \
+  -H "Content-Type: application/json" \
+  -d '{"email":"dev@example.com","password":"password12","name":"Dev"}'</pre>
+              </div>
+              <div class="rounded-xl border border-slate-800 bg-slate-950 p-4 overflow-x-auto">
+                <p class="text-xs text-slate-500 mb-2">Authenticated request</p>
+                <pre class="font-mono text-xs text-emerald-300 whitespace-pre-wrap">curl "$BASE_URL/api/auth/me" \
+  -H "Authorization: Bearer $TOKEN"</pre>
+              </div>
+            </div>
+          </section>
+
+          <footer class="pt-8 border-t border-slate-800 text-center text-xs text-slate-500 pb-12">
+            ShopDrop API · Generated for frontend integration · Tailwind CSS
+          </footer>
+        </div>
+      </main>
+    </div>
+  </body>
+</html>
